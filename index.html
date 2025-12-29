@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NEON DASH - Ultimate Edition</title>
+    <title>NEON DASH - Music Edition</title>
     <style>
         :root {
             --neon-blue: #00f2ff;
@@ -246,13 +246,11 @@
     import { getFirestore, collection, addDoc, getDocs, limit, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
     import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
-    // --- REPLACE WITH YOUR FIREBASE CONFIG ---
-    // GitHub Pagesで公開する際は、Firebaseコンソールで取得した値をここに入れてください。
+    // --- Firebase設定 ---
     let firebaseConfig;
     try {
         firebaseConfig = JSON.parse(__firebase_config);
     } catch(e) {
-        // Fallback for local/manual testing if __firebase_config is not defined
         firebaseConfig = {
             apiKey: "AIzaSyBpnRNS5MDXn6_3PuWsYlUZs6Kl-SJAlko",
             authDomain: "neon-dash-db.firebaseapp.com",
@@ -276,8 +274,17 @@
             await signInAnonymously(auth);
         }
     };
-    onAuthStateChanged(auth, (u) => { user = u; });
+    onAuthStateChanged(auth, (u) => { 
+        user = u; 
+        if(u) loadRanking(); 
+    });
     authenticate();
+
+    // --- Sound Setup ---
+    // 著作権フリーのサイバーパンク風音源の例（Pixabay等のフリー音源URLに差し替え可能）
+    const bgm = new Audio('https://cdn.pixabay.com/audio/2022/03/10/audio_c8c8a73456.mp3');
+    bgm.loop = true;
+    bgm.volume = 0.4;
 
     // --- Game Logic ---
     const canvas = document.getElementById('gameCanvas');
@@ -384,7 +391,7 @@
             const col = collection(db, 'artifacts', appId, 'public', 'data', 'scores');
             await addDoc(col, { name: name, uid: user.uid, score: Math.floor(score), date: Date.now() });
             loadRanking();
-        } catch(e) { console.error(e); }
+        } catch(e) { console.error("Score save error:", e); }
     };
 
     const loadRanking = async () => {
@@ -401,7 +408,9 @@
                     <span>${r.score}</span>
                 </div>
             `).join('') || "No scores yet";
-        } catch(e) { list.innerText = "Ranking error"; }
+        } catch(e) { 
+            list.innerText = "Ranking error"; 
+        }
     };
 
     function update() {
@@ -416,8 +425,10 @@
             slowTime--;
             slowGaugeContainer.classList.add('active');
             slowGauge.style.transform = `scaleX(${slowTime / SLOW_DURATION})`;
+            bgm.playbackRate = 0.8; // スロー中は曲のテンポも落とす演出
         } else {
             slowGaugeContainer.classList.remove('active');
+            bgm.playbackRate = 1.0;
         }
 
         distance++;
@@ -482,6 +493,9 @@
     }
 
     const start = () => {
+        // BGM再生開始
+        bgm.play().catch(e => console.log("Audio play prevented"));
+
         score = 0; level = 1; speed = 6; distance = 0; combo = 0; slowTime = 0;
         scoreElement.innerText = "0";
         levelElement.innerText = "LEVEL 1";
@@ -496,6 +510,7 @@
 
     const endGame = () => {
         gameState = 'GAMEOVER';
+        bgm.playbackRate = 0.5; // クラッシュ感を出すためにピッチを下げる
         screenTitle.innerText = "CRASHED";
         screenTitle.style.color = "var(--neon-pink)";
         document.getElementById('screen-subtitle').innerText = `FINAL SCORE: ${score}`;
